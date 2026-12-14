@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carteiro Chinês - Centro de Nova Cruz/RN</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    
+    <!-- Leaflet PolylineDecorator para setas direcionais -->
+    <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+    
+    <!-- html2canvas para captura direta em PNG -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <!-- FontAwesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+        }
+
+        #map {
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            background-color: #e5e7eb;
+            transition: background-color 0.3s ease;
+        }
+
+        .street-name-label {
+            font-family: 'Inter', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #475569;
+            text-shadow: 0 0 3px #ffffff, 0 0 3px #ffffff;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        .street-name-label-dark {
+            color: #94a3b8;
+            text-shadow: 0 0 4px #0f172a, 0 0 4px #0f172a;
+        }
+
+        /* Estilo customizado para os marcadores dos vértices */
+        .vertex-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            font-weight: 800;
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            cursor: grab;
+            user-select: none;
+        }
+
+        .vertex-marker:hover {
+            transform: scale(1.18);
+            z-index: 1000 !important;
+        }
+
+        .vertex-marker:active {
+            cursor: grabbing;
+        }
+
+        /* Vértice 1: Depósito */
+        .vertex-depot {
+            background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+            border: 3px solid #ffffff;
+            width: 34px;
+            height: 34px;
+            font-size: 14px;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 6px 14px rgba(0,0,0,0.5);
+        }
+
+        /* Vértices Ímpares Originais [2, 6, 9, 11, 13, 14] */
+        .vertex-odd {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 3px solid #f97316;
+            width: 28px;
+            height: 28px;
+            font-size: 12px;
+            color: #fdba74;
+        }
+
+        /* Vértices Pares */
+        .vertex-even {
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            border: 2.5px solid #e0f2fe;
+            width: 26px;
+            height: 26px;
+            font-size: 12px;
+        }
+
+        /* Rótulos de metragem nas arestas */
+        .edge-label {
+            background: rgba(15, 23, 42, 0.88);
+            color: #f8fafc;
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            border-radius: 6px;
+            padding: 1px 5px;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+
+        .edge-label-dup {
+            background: rgba(124, 45, 18, 0.92);
+            color: #ffedd5;
+            border: 1px solid #fb923c;
+            border-radius: 6px;
+            padding: 1px 5px;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.35);
+            pointer-events: none;
+        }
+
+        /* Marcador do caminhão/carteiro animado */
+        .truck-marker {
+            background: #facc15;
+            color: #0f172a;
+            border: 3px solid #0f172a;
+            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            box-shadow: 0 0 16px rgba(250, 204, 21, 0.9);
+            transition: all 0.2s linear;
+        }
+
+        /* Scrollbar discreta */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 9999px;
+        }
+
+        /* Animação do traço ativo */
+        @keyframes dashFlow {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+        .active-route-line {
+            animation: dashFlow 0.8s linear infinite;
+        }
+
+        /* Modal de resultados */
+        #resultsModal .modal-card {
+            transform: translateY(16px) scale(0.96);
+            opacity: 0;
+            transition: transform 0.22s ease, opacity 0.22s ease;
+        }
+        #resultsModal.modal-open .modal-card {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.6); opacity: 0; }
+            70% { transform: scale(1.08); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .modal-badge-icon {
+            animation: popIn 0.45s ease-out both;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Container do Mapa -->
+    <div id="map"></div>
+
+    <!-- Cabeçalho / Resumo Compacto -->
+    <div id="summaryCard" class="fixed top-4 left-4 z-[999] bg-slate-900/90 backdrop-blur-md text-white border border-slate-700/80 rounded-2xl p-4 shadow-2xl max-w-md pointer-events-auto">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Algoritmo de Hierholzer • CPP</span>
+                </div>
+                <h1 class="text-base sm:text-lg font-extrabold leading-tight mt-0.5">Carteiro Chinês — Nova Cruz/RN</h1>
+                <p class="text-xs text-slate-400 font-mono mt-0.5">dados/centro-nova-cruz.txt</p>
+            </div>
+            <button onclick="abrirModalResultados()" title="Ver resumo dos resultados"
+                class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+                <i class="fa-solid fa-chart-simple text-emerald-400"></i>
+                <span class="hidden sm:inline">Resultados</span>
+            </button>
+        </div>
+
+        <!-- Métricas Principais -->
+        <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800 text-center">
+            <div class="bg-slate-800/70 rounded-xl p-2">
+                <div class="text-[10px] text-slate-400 uppercase font-semibold">Original (18)</div>
+                <div class="text-sm font-extrabold text-sky-400">1.061 m</div>
+            </div>
+            <div class="bg-slate-800/70 rounded-xl p-2">
+                <div class="text-[10px] text-slate-400 uppercase font-semibold">Repetidos (6)</div>
+                <div class="text-sm font-extrabold text-orange-400">+370 m</div>
+            </div>
+            <div class="bg-slate-800/70 rounded-xl p-2 border border-emerald-500/30">
+                <div class="text-[10px] text-slate-400 uppercase font-semibold">Total (24)</div>
+                <div class="text-sm font-extrabold text-emerald-400">1.431 m</div>
+            </div>
+        </div>
+
+        <!-- Legenda Visual -->
+        <div class="mt-3 pt-2.5 border-t border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-300">
+            <div class="flex items-center gap-1.5">
+                <span class="w-4 h-1 bg-sky-400 rounded-full inline-block"></span>
+                <span>Trechos Originais (18)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-4 h-0 border-t-2 border-dashed border-orange-400 inline-block"></span>
+                <span>Duplicados (6)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-emerald-500 border border-white inline-block"></span>
+                <span>Depósito (1)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-slate-900 border-2 border-orange-500 inline-block"></span>
+                <span>Ímpares [2,6,9,11,13,14]</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Painel Lateral Direito de Controle e Simulação -->
+    <div id="controlPanel" class="fixed top-4 right-4 bottom-4 w-80 sm:w-96 z-[999] bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300">
+        
+        <!-- Barra Superior do Painel -->
+        <div class="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                <i class="fa-solid fa-route text-sky-400"></i> Controles & Simulador
+            </span>
+            <div class="flex items-center gap-1.5">
+                <button onclick="exportMapPNG()" title="Baixar Imagem PNG do Mapa"
+                    class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow">
+                    <i class="fa-solid fa-download"></i> PNG
+                </button>
+            </div>
+        </div>
+
+        <!-- Conteúdo Rolável -->
+        <div class="flex-1 overflow-y-auto p-3.5 space-y-4">
+            
+            <!-- Seletor de Estilo de Mapa e Camadas -->
+            <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/60 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-300">Estilo do Mapa Real</label>
+                    <button onclick="resetVerticesPositions()" class="text-[11px] text-sky-400 hover:text-sky-300 underline">
+                        Resetar esquinas
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="setBaseMap('voyager')" id="btn-map-voyager" class="map-style-btn bg-sky-600 text-white text-xs font-semibold py-1.5 px-2 rounded-lg transition">
+                        Mapa Ruas (Claro)
+                    </button>
+                    <button onclick="setBaseMap('clean')" id="btn-map-clean" class="map-style-btn bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-1.5 px-2 rounded-lg transition">
+                        Minimalista
+                    </button>
+                    <button onclick="setBaseMap('blueprint')" id="btn-map-blueprint" class="map-style-btn bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-1.5 px-2 rounded-lg transition">
+                        Planta Técnica
+                    </button>
+                    <button onclick="setBaseMap('dark')" id="btn-map-dark" class="map-style-btn bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-1.5 px-2 rounded-lg transition">
+                        Mapa Escuro
+                    </button>
+                </div>
+
+                <!-- Upload de Print Próprio do Google Maps (Opcional) -->
+                <div class="pt-1 border-t border-slate-700/60">
+                    <label class="flex items-center justify-center gap-1.5 w-full bg-slate-900/80 hover:bg-slate-900 text-slate-300 border border-dashed border-slate-600 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold cursor-pointer transition">
+                        <i class="fa-solid fa-image text-emerald-400"></i>
+                        <span>Usar Print do Google Maps de Fundo</span>
+                        <input type="file" id="bgImageUpload" accept="image/*" onchange="handleBgUpload(event)" class="hidden">
+                    </label>
+                    <div id="bgUploadControls" class="hidden flex items-center justify-between mt-1.5 text-[10px] text-emerald-400">
+                        <span>Imagem sobreposta ativa</span>
+                        <button onclick="removeCustomBg()" class="text-rose-400 hover:underline font-bold">Remover imagem</button>
+                    </div>
+                </div>
+
+                <!-- Toggles de Camadas -->
+                <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+                    <label class="flex items-center gap-2 cursor-pointer select-none text-slate-300">
+                        <input type="checkbox" id="toggleLabels" checked onchange="toggleEdgeLabels()" class="rounded text-sky-500 focus:ring-0 bg-slate-700 border-slate-600">
+                        <span>Metragens (m)</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer select-none text-slate-300">
+                        <input type="checkbox" id="toggleDuplicates" checked onchange="toggleDuplicateLayer()" class="rounded text-orange-500 focus:ring-0 bg-slate-700 border-slate-600">
+                        <span>Trechos Duplicados</span>
+                    </label>
+                </div>
+                <p class="text-[10px] text-slate-400 italic">
+                    <i class="fa-solid fa-hand-pointer text-sky-400 mr-1"></i> Dica: Arraste qualquer bolinha numerada para alinhar exatamente sobre a esquina desejada no mapa!
+                </p>
+            </div>
+
+            <!-- Emparelhamento Mínimo dos Ímpares -->
+            <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/60">
+                <div class="text-xs font-bold text-orange-400 mb-1.5 flex items-center justify-between">
+                    <span>Emparelhamento Mínimo (370 m)</span>
+                    <span class="text-[10px] bg-orange-500/20 text-orange-300 px-2 py-0.5 rounded-full">6 ímpares</span>
+                </div>
+                <div class="space-y-1 text-xs font-mono text-slate-300">
+                    <div class="flex justify-between bg-slate-900/60 px-2.5 py-1 rounded-lg">
+                        <span>2 &lt;-&gt; 6 (via 1)</span>
+                        <span class="text-orange-400 font-bold">103 m</span>
+                    </div>
+                    <div class="flex justify-between bg-slate-900/60 px-2.5 py-1 rounded-lg">
+                        <span>9 &lt;-&gt; 14 (via 8, 10)</span>
+                        <span class="text-orange-400 font-bold">212 m</span>
+                    </div>
+                    <div class="flex justify-between bg-slate-900/60 px-2.5 py-1 rounded-lg">
+                        <span>11 &lt;-&gt; 13 (direto)</span>
+                        <span class="text-orange-400 font-bold">55 m</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Player do Percurso Ótimo (Hierholzer - 24 passos) -->
+            <div class="bg-slate-800/70 rounded-xl p-3 border border-sky-500/30 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-sky-400 uppercase tracking-wider">Simulador Hierholzer</span>
+                    <span id="stepCounter" class="text-xs font-mono font-bold bg-slate-900 px-2 py-0.5 rounded text-emerald-400">Passo 0 / 24</span>
+                </div>
+
+                <!-- Card do Passo Atual -->
+                <div id="currentStepCard" class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-xs">
+                    <div class="text-slate-400">Pronto para iniciar no <strong class="text-emerald-400">Depósito (1)</strong></div>
+                    <div class="flex justify-between items-center mt-1.5 pt-1.5 border-t border-slate-800/80">
+                        <span class="text-slate-400">Distância acumulada:</span>
+                        <span id="accumulatedDist" class="font-mono font-bold text-white text-sm">0 m / 1431 m</span>
+                    </div>
+                </div>
+
+                <!-- Botões de Controle -->
+                <div class="flex items-center gap-1.5">
+                    <button onclick="resetSimulation()" title="Reiniciar" class="bg-slate-700 hover:bg-slate-600 text-white p-2 rounded-lg transition">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                    <button onclick="prevStep()" title="Passo Anterior" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg transition">
+                        <i class="fa-solid fa-backward-step"></i>
+                    </button>
+                    <button onclick="togglePlay()" id="playPauseBtn" class="flex-1 bg-sky-600 hover:bg-sky-500 text-white font-bold py-2 px-3 rounded-lg transition flex items-center justify-center gap-2 shadow">
+                        <i class="fa-solid fa-play"></i>
+                        <span>Animar Rota</span>
+                    </button>
+                    <button onclick="nextStep()" title="Próximo Passo" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg transition">
+                        <i class="fa-solid fa-forward-step"></i>
+                    </button>
+                </div>
+
+                <!-- Controle de Velocidade -->
+                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                    <span>Velocidade:</span>
+                    <div class="flex gap-1">
+                        <button onclick="setSpeed(1400)" class="speed-btn px-2 py-0.5 rounded bg-slate-700 text-slate-300" data-speed="1400">0.5x</button>
+                        <button onclick="setSpeed(850)" class="speed-btn px-2 py-0.5 rounded bg-sky-600 text-white font-bold" data-speed="850">1x</button>
+                        <button onclick="setSpeed(400)" class="speed-btn px-2 py-0.5 rounded bg-slate-700 text-slate-300" data-speed="400">2x</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista dos 24 Trechos Percorridos -->
+            <div>
+                <div class="text-xs font-bold text-slate-300 mb-2 flex items-center justify-between">
+                    <span>Sequência do Percurso (24 trechos)</span>
+                    <span class="text-[10px] text-slate-400">Clique para saltar</span>
+                </div>
+                <div id="stepsList" class="space-y-1 max-h-56 overflow-y-auto pr-1">
+                    <!-- Preenchido via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Resultados (abre automaticamente ao concluir a rota) -->
+    <div id="resultsModal" onclick="if (event.target === this) fecharModalResultados()"
+        class="hidden fixed inset-0 z-[2500] items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="modal-card w-full max-w-lg bg-slate-900 text-white border border-emerald-500/40 rounded-2xl shadow-2xl overflow-hidden">
+
+            <!-- Cabeçalho do modal -->
+            <div class="flex items-start justify-between gap-3 p-5 border-b border-slate-800 bg-gradient-to-r from-emerald-500/15 to-sky-500/10">
+                <div class="flex items-center gap-3">
+                    <div class="modal-badge-icon w-11 h-11 shrink-0 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center">
+                        <i class="fa-solid fa-flag-checkered text-emerald-400 text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-extrabold leading-tight">Rota concluída!</h2>
+                        <p class="text-xs text-slate-400">Percurso de Hierholzer finalizado no depósito</p>
+                    </div>
+                </div>
+                <button onclick="fecharModalResultados()" title="Fechar"
+                    class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Conteúdo -->
+            <div class="p-5 space-y-4">
+                <div class="text-center bg-slate-950/70 border border-slate-800 rounded-xl py-4">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Distância total percorrida</div>
+                    <div id="modalTotalDist" class="text-4xl font-extrabold text-emerald-400 mt-1">1.431 m</div>
+                    <div id="modalSteps" class="text-xs text-slate-400 mt-1">24 trechos • retorno ao Depósito (1)</div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/60">
+                        <div class="text-[10px] uppercase font-bold text-slate-400">Arestas originais</div>
+                        <div id="modalOriginal" class="text-lg font-extrabold text-sky-400">18 • 1.061 m</div>
+                    </div>
+                    <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/60">
+                        <div class="text-[10px] uppercase font-bold text-slate-400">Duplicadas</div>
+                        <div id="modalDuplicates" class="text-lg font-extrabold text-orange-400">6 • 370 m</div>
+                    </div>
+                    <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/60">
+                        <div class="text-[10px] uppercase font-bold text-slate-400">Vértices ímpares</div>
+                        <div id="modalOdd" class="text-lg font-extrabold text-amber-400">6</div>
+                    </div>
+                    <div class="bg-slate-800/60 rounded-xl p-3 border border-slate-700/60">
+                        <div class="text-[10px] uppercase font-bold text-slate-400">Emparelhamentos</div>
+                        <div id="modalPairs" class="text-lg font-extrabold text-violet-300">3</div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[10px] uppercase tracking-wider font-bold text-slate-400 mb-2">Emparelhamento mínimo dos ímpares</div>
+                    <div id="modalPairList" class="space-y-1 text-xs font-mono text-slate-300"></div>
+                </div>
+            </div>
+
+            <!-- Ações -->
+            <div class="p-4 border-t border-slate-800 bg-slate-950/40 flex gap-2">
+                <button onclick="fecharModalResultados()"
+                    class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 rounded-xl text-sm transition">
+                    Fechar
+                </button>
+                <button onclick="replayRota()"
+                    class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i> Animar novamente
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação (substitui alert) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[2000] bg-slate-900 text-white border border-sky-500/50 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-300">
+        <i class="fa-solid fa-circle-info text-sky-400"></i>
+        <span id="toastMsg">Mensagem</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. DADOS EXATOS DO ARQUIVO dados/centro-nova-cruz.txt
+        // =========================================================================
+        const INITIAL_VERTICES = {
+            1:  { lat: -6.47735, lng: -35.43445, name: "Vértice 1 (Depósito)", isDepot: true,  isOdd: false, desc: "Av. Assis Chateaubriand × R. Prof. Josepio" },
+            2:  { lat: -6.47780, lng: -35.43492, name: "Vértice 2",            isDepot: false, isOdd: true,  desc: "Av. Assis Chateaubriand × R. Antônio Viana Barbosa" },
+            3:  { lat: -6.47832, lng: -35.43548, name: "Vértice 3",            isDepot: false, isOdd: false, desc: "Av. Assis Chateaubriand × Rua 7 de Setembro" },
+            4:  { lat: -6.47818, lng: -35.43312, name: "Vértice 4",            isDepot: false, isOdd: false, desc: "R. Prof. Josepio × Rua Rio Branco" },
+            5:  { lat: -6.47785, lng: -35.43365, name: "Vértice 5",            isDepot: false, isOdd: false, desc: "Rua Prof. Josepio de Almeida Duarte" },
+            6:  { lat: -6.47758, lng: -35.43408, name: "Vértice 6",            isDepot: false, isOdd: true,  desc: "R. Prof. Josepio × R. Ana Eiliano Madruga" },
+            7:  { lat: -6.47912, lng: -35.43392, name: "Vértice 7",            isDepot: false, isOdd: false, desc: "Rua Rio Branco × Rua 7 de Setembro" },
+            8:  { lat: -6.47895, lng: -35.43428, name: "Vértice 8",            isDepot: false, isOdd: false, desc: "Rua 7 de Setembro × Praça Barão do Rio Branco" },
+            9:  { lat: -6.47865, lng: -35.43488, name: "Vértice 9",            isDepot: false, isOdd: true,  desc: "Rua 7 de Setembro × R. Ana Eiliano Madruga" },
+            10: { lat: -6.47972, lng: -35.43485, name: "Vértice 10",           isDepot: false, isOdd: false, desc: "Praça Barão do Rio Branco × R. Pres. Getúlio Vargas" },
+            11: { lat: -6.47848, lng: -35.43402, name: "Vértice 11",           isDepot: false, isOdd: true,  desc: "Praça Barão do Rio Branco × R. Antônio Viana Barbosa" },
+            12: { lat: -6.47815, lng: -35.43452, name: "Vértice 12",           isDepot: false, isOdd: false, desc: "R. Antônio Viana Barbosa × R. Ana Eiliano Madruga" },
+            13: { lat: -6.47865, lng: -35.43352, name: "Vértice 13",           isDepot: false, isOdd: true,  desc: "Rua Rio Branco × R. Antônio Viana Barbosa" },
+            14: { lat: -6.48008, lng: -35.43518, name: "Vértice 14",           isDepot: false, isOdd: true,  desc: "Rua Presidente Getúlio Vargas (Extremo)" }
+        };
+
+        let vertices = JSON.parse(JSON.stringify(INITIAL_VERTICES));
+
+        // 18 Arestas Originais (Soma = 1061 m)
+        const ORIGINAL_EDGES = [
+            { u: 1,  v: 2,  weight: 64,  street: "Avenida Assis Chateaubriand" },
+            { u: 1,  v: 6,  weight: 39,  street: "Rua Professor Josepio de Almeida Duarte" },
+            { u: 2,  v: 3,  weight: 75,  street: "Avenida Assis Chateaubriand" },
+            { u: 2,  v: 12, weight: 50,  street: "Rua Antonio Viana Barbosa" },
+            { u: 3,  v: 9,  weight: 61,  street: "Rua 7 de Setembro" },
+            { u: 4,  v: 5,  weight: 59,  street: "Rua Professor Josepio de Almeida Duarte" },
+            { u: 4,  v: 13, weight: 61,  street: "Rua Rio Branco" },
+            { u: 5,  v: 6,  weight: 48,  street: "Rua Professor Josepio de Almeida Duarte" },
+            { u: 6,  v: 12, weight: 62,  street: "Rua Ana Eiliano Madruga" },
+            { u: 7,  v: 8,  weight: 34,  street: "Rua 7 de Setembro" },
+            { u: 7,  v: 13, weight: 56,  street: "Rua Rio Branco" },
+            { u: 8,  v: 9,  weight: 60,  street: "Rua 7 de Setembro" },
+            { u: 8,  v: 10, weight: 104, street: "Praca Barao do Rio Branco" },
+            { u: 8,  v: 11, weight: 63,  street: "Praca Barao do Rio Branco" },
+            { u: 9,  v: 12, weight: 69,  street: "Rua Ana Eiliano Madruga" },
+            { u: 10, v: 14, weight: 48,  street: "Rua Presidente Getulio Vargas" },
+            { u: 11, v: 12, weight: 53,  street: "Rua Antonio Viana Barbosa" },
+            { u: 11, v: 13, weight: 55,  street: "Rua Antonio Viana Barbosa" }
+        ];
+
+        // 6 Arestas Repetidas / Duplicadas pelo Emparelhamento Mínimo (Custo = 370 m)
+        const DUPLICATE_EDGES = [
+            { u: 1,  v: 2,  weight: 64,  street: "Avenida Assis Chateaubriand", pair: "2 <-> 6" },
+            { u: 1,  v: 6,  weight: 39,  street: "Rua Professor Josepio de Almeida Duarte", pair: "2 <-> 6" },
+            { u: 8,  v: 9,  weight: 60,  street: "Rua 7 de Setembro", pair: "9 <-> 14" },
+            { u: 8,  v: 10, weight: 104, street: "Praca Barao do Rio Branco", pair: "9 <-> 14" },
+            { u: 10, v: 14, weight: 48,  street: "Rua Presidente Getulio Vargas", pair: "9 <-> 14" },
+            { u: 11, v: 13, weight: 55,  street: "Rua Antonio Viana Barbosa", pair: "11 <-> 13" }
+        ];
+
+        // Percurso Ótimo de Hierholzer (24 trechos = 1431 m)
+        const OPTIMAL_PATH = [
+            { from: 1,  to: 2,  weight: 64,  street: "Avenida Assis Chateaubriand", isDup: false },
+            { from: 2,  to: 1,  weight: 64,  street: "Avenida Assis Chateaubriand", isDup: true },
+            { from: 1,  to: 6,  weight: 39,  street: "Rua Professor Josepio de Almeida Duarte", isDup: false },
+            { from: 6,  to: 5,  weight: 48,  street: "Rua Professor Josepio de Almeida Duarte", isDup: false },
+            { from: 5,  to: 4,  weight: 59,  street: "Rua Professor Josepio de Almeida Duarte", isDup: false },
+            { from: 4,  to: 13, weight: 61,  street: "Rua Rio Branco", isDup: false },
+            { from: 13, to: 7,  weight: 56,  street: "Rua Rio Branco", isDup: false },
+            { from: 7,  to: 8,  weight: 34,  street: "Rua 7 de Setembro", isDup: false },
+            { from: 8,  to: 9,  weight: 60,  street: "Rua 7 de Setembro", isDup: false },
+            { from: 9,  to: 3,  weight: 61,  street: "Rua 7 de Setembro", isDup: false },
+            { from: 3,  to: 2,  weight: 75,  street: "Avenida Assis Chateaubriand", isDup: false },
+            { from: 2,  to: 12, weight: 50,  street: "Rua Antonio Viana Barbosa", isDup: false },
+            { from: 12, to: 9,  weight: 69,  street: "Rua Ana Eiliano Madruga", isDup: false },
+            { from: 9,  to: 8,  weight: 60,  street: "Rua 7 de Setembro", isDup: true },
+            { from: 8,  to: 10, weight: 104, street: "Praca Barao do Rio Branco", isDup: false },
+            { from: 10, to: 14, weight: 48,  street: "Rua Presidente Getulio Vargas", isDup: false },
+            { from: 14, to: 10, weight: 48,  street: "Rua Presidente Getulio Vargas", isDup: true },
+            { from: 10, to: 8,  weight: 104, street: "Praca Barao do Rio Branco", isDup: true },
+            { from: 8,  to: 11, weight: 63,  street: "Praca Barao do Rio Branco", isDup: false },
+            { from: 11, to: 13, weight: 55,  street: "Rua Antonio Viana Barbosa", isDup: false },
+            { from: 13, to: 11, weight: 55,  street: "Rua Antonio Viana Barbosa", isDup: true },
+            { from: 11, to: 12, weight: 53,  street: "Rua Antonio Viana Barbosa", isDup: false },
+            { from: 12, to: 6,  weight: 62,  street: "Rua Ana Eiliano Madruga", isDup: false },
+            { from: 6,  to: 1,  weight: 39,  street: "Rua Professor Josepio de Almeida Duarte", isDup: true }
+        ];
+
+        // =========================================================================
+        // 2. INICIALIZAÇÃO DO MAPA VETORIAL LOCAL (ZERO API KEY / ZERO BLOQUEIO)
+        // =========================================================================
+        const MAP_CENTER = [-6.4785, -35.4342];
+        const map = L.map('map', {
+            center: MAP_CENTER,
+            zoom: 17,
+            zoomControl: false,
+            preferCanvas: true
+        });
+
+        L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+        // Camada Vetorial Local das Ruas, Quarteirões e Praças do Centro de Nova Cruz/RN
+        // Evita qualquer erro de "API key required" ou 403 de servidores de tiles externos
+        const vectorMapGroup = L.layerGroup().addTo(map);
+        let currentMapTheme = 'voyager';
+        let customBgOverlay = null;
+
+        const MAP_THEMES = {
+            voyager: {
+                bg: '#ebe9e1',
+                blockFill: '#f6f5f0',
+                blockStroke: '#dcd9ce',
+                parkFill: '#cbe8ba',
+                parkStroke: '#9ed184',
+                roadCasing: '#cbd5e1',
+                roadFill: '#ffffff',
+                avenueFill: '#fef08a',
+                avenueCasing: '#eab308',
+                isDark: false
+            },
+            clean: {
+                bg: '#f8fafc',
+                blockFill: '#f1f5f9',
+                blockStroke: '#e2e8f0',
+                parkFill: '#dcfce7',
+                parkStroke: '#bbf7d0',
+                roadCasing: '#cbd5e1',
+                roadFill: '#ffffff',
+                avenueFill: '#ffffff',
+                avenueCasing: '#94a3b8',
+                isDark: false
+            },
+            blueprint: {
+                bg: '#0c2d48',
+                blockFill: '#143d5e',
+                blockStroke: '#1e5682',
+                parkFill: '#0f4c5c',
+                parkStroke: '#1b7a8c',
+                roadCasing: '#38bdf8',
+                roadFill: '#0a2236',
+                avenueFill: '#0e324d',
+                avenueCasing: '#7dd3fc',
+                isDark: true
+            },
+            dark: {
+                bg: '#0f172a',
+                blockFill: '#1e293b',
+                blockStroke: '#334155',
+                parkFill: '#132a24',
+                parkStroke: '#1f473c',
+                roadCasing: '#475569',
+                roadFill: '#0b1120',
+                avenueFill: '#172033',
+                avenueCasing: '#64748b',
+                isDark: true
+            }
+        };
+
+        // Malha urbana estendida das vias reais do Centro de Nova Cruz/RN
+        const CITY_STREETS = [
+            // Av. Assis Chateaubriand (eixo principal NW-SE)
+            { name: "AV. ASSIS CHATEAUBRIAND", isAvenue: true, coords: [[-6.47675, -35.43382], [-6.47735, -35.43445], [-6.47780, -35.43492], [-6.47832, -35.43548], [-6.47890, -35.43610]] },
+            // Rua Prof. Josepio de Almeida Duarte
+            { name: "R. PROF. JOSEPIO DE A. DUARTE", isAvenue: false, coords: [[-6.47735, -35.43445], [-6.47758, -35.43408], [-6.47785, -35.43365], [-6.47818, -35.43312], [-6.47852, -35.43255]] },
+            // Rua Rio Branco
+            { name: "RUA RIO BRANCO", isAvenue: false, coords: [[-6.47765, -35.43268], [-6.47818, -35.43312], [-6.47865, -35.43352], [-6.47912, -35.43392], [-6.47965, -35.43435]] },
+            // Rua 7 de Setembro
+            { name: "RUA 7 DE SETEMBRO", isAvenue: false, coords: [[-6.47945, -35.43330], [-6.47912, -35.43392], [-6.47895, -35.43428], [-6.47865, -35.43488], [-6.47832, -35.43548], [-6.47798, -35.43612]] },
+            // Rua Antônio Viana Barbosa
+            { name: "R. ANTÔNIO VIANA BARBOSA", isAvenue: false, coords: [[-6.47745, -35.43538], [-6.47780, -35.43492], [-6.47815, -35.43452], [-6.47848, -35.43402], [-6.47865, -35.43352], [-6.47895, -35.43302]] },
+            // Rua Ana Eiliano Madruga
+            { name: "R. ANA EILIANO MADRUGA", isAvenue: false, coords: [[-6.47720, -35.43375], [-6.47758, -35.43408], [-6.47815, -35.43452], [-6.47865, -35.43488], [-6.47915, -35.43525]] },
+            // Praça Barão do Rio Branco & Rua Pres. Getúlio Vargas
+            { name: "PRAÇA BARÃO DO RIO BRANCO", isAvenue: false, coords: [[-6.47848, -35.43402], [-6.47895, -35.43428], [-6.47972, -35.43485]] },
+            { name: "R. PRES. GETÚLIO VARGAS", isAvenue: false, coords: [[-6.47935, -35.43545], [-6.47972, -35.43485], [-6.48008, -35.43518], [-6.48048, -35.43555]] }
+        ];
+
+        // Polígonos da Praça Barão do Rio Branco e quadras centrais
+        const CITY_PARKS = [
+            // Praça Barão do Rio Branco
+            [[-6.47898, -35.43435], [-6.47965, -35.43485], [-6.47942, -35.43518], [-6.47875, -35.43475]]
+        ];
+
+        const CITY_BLOCKS = [
+            // Quadra 1-2-12-6
+            [[-6.47742, -35.43442], [-6.47780, -35.43485], [-6.47810, -35.43450], [-6.47762, -35.43412]],
+            // Quadra 6-12-11-13-4-5
+            [[-6.47765, -35.43402], [-6.47815, -35.43445], [-6.47844, -35.43400], [-6.47860, -35.43354], [-6.47818, -35.43318], [-6.47788, -35.43366]],
+            // Quadra 2-3-9-12
+            [[-6.47785, -35.43492], [-6.47830, -35.43540], [-6.47860, -35.43488], [-6.47818, -35.43456]],
+            // Quadra 12-9-8-11
+            [[-6.47820, -35.43448], [-6.47864, -35.43482], [-6.47890, -35.43428], [-6.47850, -35.43405]],
+            // Quadra 11-8-7-13
+            [[-6.47852, -35.43398], [-6.47893, -35.43422], [-6.47908, -35.43392], [-6.47866, -35.43358]]
+        ];
+
+        function renderBaseVectorMap() {
+            vectorMapGroup.clearLayers();
+            const theme = MAP_THEMES[currentMapTheme] || MAP_THEMES.voyager;
+            document.getElementById('map').style.backgroundColor = theme.bg;
+
+            // Desenha quadras urbanas
+            CITY_BLOCKS.forEach(poly => {
+                L.polygon(poly, {
+                    color: theme.blockStroke,
+                    weight: 1.5,
+                    fillColor: theme.blockFill,
+                    fillOpacity: 1,
+                    interactive: false
+                }).addTo(vectorMapGroup);
+            });
+
+            // Desenha áreas verdes / Praça Barão do Rio Branco
+            CITY_PARKS.forEach(poly => {
+                L.polygon(poly, {
+                    color: theme.parkStroke,
+                    weight: 1.5,
+                    fillColor: theme.parkFill,
+                    fillOpacity: 0.95,
+                    interactive: false
+                }).addTo(vectorMapGroup);
+            });
+
+            // Desenha bordas das ruas (casing) e leito carroçável
+            CITY_STREETS.forEach(st => {
+                L.polyline(st.coords, {
+                    color: st.isAvenue ? theme.avenueCasing : theme.roadCasing,
+                    weight: st.isAvenue ? 18 : 14,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                    interactive: false
+                }).addTo(vectorMapGroup);
+            });
+
+            CITY_STREETS.forEach(st => {
+                L.polyline(st.coords, {
+                    color: st.isAvenue ? theme.avenueFill : theme.roadFill,
+                    weight: st.isAvenue ? 14 : 10,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                    interactive: false
+                }).addTo(vectorMapGroup);
+
+                // Rótulo do nome da rua ao longo do eixo
+                const midIdx = Math.floor(st.coords.length / 2);
+                const pA = st.coords[Math.max(0, midIdx - 1)];
+                const pB = st.coords[midIdx];
+                const labelLat = (pA[0] + pB[0]) / 2;
+                const labelLng = (pA[1] + pB[1]) / 2;
+
+                const stIcon = L.divIcon({
+                    className: '',
+                    html: `<div class="street-name-label ${theme.isDark ? 'street-name-label-dark' : ''}">${st.name}</div>`,
+                    iconSize: [160, 14],
+                    iconAnchor: [80, 7]
+                });
+                L.marker([labelLat, labelLng], { icon: stIcon, interactive: false }).addTo(vectorMapGroup);
+            });
+        }
+
+        renderBaseVectorMap();
+
+        // Grupos de camadas do grafo e simulação
+        const originalEdgesGroup = L.layerGroup().addTo(map);
+        const duplicateEdgesGroup = L.layerGroup().addTo(map);
+        const labelsGroup = L.layerGroup().addTo(map);
+        const simulationGroup = L.layerGroup().addTo(map);
+        const verticesGroup = L.layerGroup().addTo(map);
+        let vertexMarkers = {};
+
+        // =========================================================================
+        // 3. UTILITÁRIO GEOMÉTRICO PARA DESLOCAR ARESTAS DUPLICADAS EM PARALELO
+        // =========================================================================
+        function getOffsetCoords(lat1, lng1, lat2, lng2, metersOffset = 5) {
+            const degOffset = metersOffset / 111320;
+            const dx = lng2 - lng1;
+            const dy = lat2 - lat1;
+            const len = Math.sqrt(dx * dx + dy * dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+
+            return [
+                [lat1 + ny * degOffset, lng1 + nx * degOffset],
+                [lat2 + ny * degOffset, lng2 + nx * degOffset]
+            ];
+        }
+
+        // =========================================================================
+        // 4. RENDERIZAÇÃO DO GRAFO SOBRE O MAPA
+        // =========================================================================
+        function renderGraph() {
+            originalEdgesGroup.clearLayers();
+            duplicateEdgesGroup.clearLayers();
+            labelsGroup.clearLayers();
+
+            // 4.1 Desenha as 18 arestas originais
+            ORIGINAL_EDGES.forEach(edge => {
+                const p1 = vertices[edge.u];
+                const p2 = vertices[edge.v];
+                const coords = [[p1.lat, p1.lng], [p2.lat, p2.lng]];
+
+                // Linha sólida azul/ciano
+                const line = L.polyline(coords, {
+                    color: '#0284c7',
+                    weight: 5,
+                    opacity: 0.9
+                }).addTo(originalEdgesGroup);
+
+                line.bindTooltip(`<strong>${edge.street}</strong><br>Trecho ${edge.u} ↔ ${edge.v}: <b>${edge.weight} m</b> (Original)`, {
+                    sticky: true
+                });
+
+                // Rótulo de metragem no ponto médio
+                const midLat = (p1.lat + p2.lat) / 2;
+                const midLng = (p1.lng + p2.lng) / 2;
+
+                const labelIcon = L.divIcon({
+                    className: '',
+                    html: `<div class="edge-label">${edge.weight}m</div>`,
+                    iconSize: [36, 18],
+                    iconAnchor: [18, 9]
+                });
+
+                L.marker([midLat, midLng], { icon: labelIcon, interactive: false }).addTo(labelsGroup);
+            });
+
+            // 4.2 Desenha as 6 arestas duplicadas (paralelas e tracejadas em laranja)
+            DUPLICATE_EDGES.forEach(edge => {
+                const p1 = vertices[edge.u];
+                const p2 = vertices[edge.v];
+                const offsetCoords = getOffsetCoords(p1.lat, p1.lng, p2.lat, p2.lng, 5.5);
+
+                const dupLine = L.polyline(offsetCoords, {
+                    color: '#f97316',
+                    weight: 4,
+                    opacity: 0.95,
+                    dashArray: '8, 7'
+                }).addTo(duplicateEdgesGroup);
+
+                dupLine.bindTooltip(`<strong>${edge.street}</strong><br>Trecho ${edge.u} ↔ ${edge.v}: <b>+${edge.weight} m</b> (Repetido)`, {
+                    sticky: true
+                });
+
+                // Setas direcionais indicando ida e volta no trecho duplicado
+                if (L.polylineDecorator) {
+                    const decorator = L.polylineDecorator(offsetCoords, {
+                        patterns: [
+                            {
+                                offset: '50%',
+                                repeat: 0,
+                                symbol: L.Symbol.arrowHead({
+                                    pixelSize: 10,
+                                    polygon: false,
+                                    pathOptions: { stroke: true, color: '#ea580c', weight: 2.5 }
+                                })
+                            }
+                        ]
+                    }).addTo(duplicateEdgesGroup);
+                }
+            });
+
+            // Atualiza a simulação caso esteja em andamento
+            updateSimulationVisuals();
+        }
+
+        function renderVertices() {
+            verticesGroup.clearLayers();
+            vertexMarkers = {};
+
+            Object.keys(vertices).forEach(idStr => {
+                const id = parseInt(idStr);
+                const v = vertices[id];
+
+                let cssClass = 'vertex-even';
+                let size = [26, 26];
+                if (v.isDepot) {
+                    cssClass = 'vertex-depot';
+                    size = [34, 34];
+                } else if (v.isOdd) {
+                    cssClass = 'vertex-odd';
+                    size = [28, 28];
+                }
+
+                const icon = L.divIcon({
+                    className: '',
+                    html: `<div class="vertex-marker ${cssClass}">${id}</div>`,
+                    iconSize: size,
+                    iconAnchor: [size[0] / 2, size[1] / 2]
+                });
+
+                const marker = L.marker([v.lat, v.lng], {
+                    icon: icon,
+                    draggable: true,
+                    zIndexOffset: v.isDepot ? 500 : (v.isOdd ? 300 : 100)
+                }).addTo(verticesGroup);
+
+                const statusBadge = v.isDepot 
+                    ? '<span style="color:#10b981;font-weight:bold;">Depósito (Início/Fim)</span>' 
+                    : (v.isOdd ? '<span style="color:#f97316;font-weight:bold;">Vértice Ímpar Original</span>' : '<span style="color:#38bdf8;">Vértice Par</span>');
+
+                marker.bindPopup(`
+                    <div style="font-family:Inter,sans-serif;font-size:12px;">
+                        <div style="font-weight:800;font-size:13px;margin-bottom:2px;">${v.name}</div>
+                        <div>${statusBadge}</div>
+                        <div style="color:#475569;margin-top:4px;">${v.desc}</div>
+                        <div style="color:#94a3b8;font-size:10px;margin-top:4px;">Arraste no mapa para ajustar a esquina</div>
+                    </div>
+                `);
+
+                // Evento ao arrastar o vértice no mapa real
+                marker.on('drag', function (e) {
+                    const newPos = e.target.getLatLng();
+                    vertices[id].lat = newPos.lat;
+                    vertices[id].lng = newPos.lng;
+                    renderGraph();
+                });
+
+                vertexMarkers[id] = marker;
+            });
+        }
+
+        // =========================================================================
+        // 5. SIMULAÇÃO PASSO A PASSO DO PERCURSO DE HIERHOLZER (24 PASSOS)
+        // =========================================================================
+        const TOTAL_WEIGHT = OPTIMAL_PATH.reduce((soma, trecho) => soma + trecho.weight, 0);
+        const TOTAL_STEPS = OPTIMAL_PATH.length;
+        const DEPOT_ID = (() => {
+            const encontrado = Object.keys(vertices).find(id => vertices[id].isDepot);
+            return encontrado ? parseInt(encontrado, 10) : 1;
+        })();
+
+        let currentStepIndex = 0; // 0 = início no depósito; 1..24 = trechos concluídos
+        let isPlaying = false;
+        let stepSpeed = 850;
+        let animFrameId = null;
+        let animLastTime = null;
+        let animSegmentIndex = 0;
+        let animElapsed = 0;
+        let truckMarker = null;
+        let lastHighlightedStep = -1;
+
+        function buildStepsListUI() {
+            const listContainer = document.getElementById('stepsList');
+            listContainer.innerHTML = '';
+
+            OPTIMAL_PATH.forEach((item, idx) => {
+                const stepNum = idx + 1;
+                const row = document.createElement('button');
+                row.id = `step-row-${stepNum}`;
+                row.onclick = () => goToStep(stepNum);
+                row.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between transition border border-transparent hover:bg-slate-800/80 ${
+                    item.isDup ? 'text-orange-200 bg-orange-950/25' : 'text-slate-300 bg-slate-900/40'
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 truncate pr-2">
+                        <span class="font-mono font-bold text-[10px] px-1.5 py-0.5 rounded ${item.isDup ? 'bg-orange-500/20 text-orange-400' : 'bg-sky-500/20 text-sky-400'}">
+                            #${String(stepNum).padStart(2, '0')}
+                        </span>
+                        <span class="font-bold whitespace-nowrap">${item.from} → ${item.to}</span>
+                        <span class="text-slate-400 truncate text-[10px]">${item.street}</span>
+                    </div>
+                    <span class="font-mono font-bold shrink-0 ${item.isDup ? 'text-orange-400' : 'text-sky-400'}">${item.weight}m</span>
+                `;
+                listContainer.appendChild(row);
+            });
+        }
+
+        function interpolar(a, b, t) {
+            return [
+                a[0] + (b[0] - a[0]) * t,
+                a[1] + (b[1] - a[1]) * t
+            ];
+        }
+
+        function garantirCaminhao() {
+            if (truckMarker) {
+                return truckMarker;
+            }
+            const truckIcon = L.divIcon({
+                className: '',
+                html: `<div class="truck-marker" title="Caminhão de Coleta"><i class="fa-solid fa-truck-fast"></i></div>`,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
+            });
+            truckMarker = L.marker([0, 0], {
+                icon: truckIcon,
+                zIndexOffset: 1000
+            }).addTo(map);
+            return truckMarker;
+        }
+
+        function desenharTrecho(indice, progresso, atual) {
+            if (progresso <= 0) {
+                return;
+            }
+
+            const seg = OPTIMAL_PATH[indice];
+            const p1 = vertices[seg.from];
+            const p2 = vertices[seg.to];
+
+            let coords;
+            if (seg.isDup) {
+                const offset = getOffsetCoords(p1.lat, p1.lng, p2.lat, p2.lng, 5.5);
+                coords = [offset[0], interpolar(offset[0], offset[1], progresso)];
+            } else {
+                const inicio = [p1.lat, p1.lng];
+                coords = [inicio, interpolar(inicio, [p2.lat, p2.lng], progresso)];
+            }
+
+            L.polyline(coords, {
+                color: atual ? '#facc15' : '#10b981',
+                weight: atual ? 7 : 5,
+                opacity: 0.95,
+                dashArray: atual ? '10, 8' : null,
+                className: atual ? 'active-route-line' : ''
+            }).addTo(simulationGroup);
+        }
+
+        function renderSimulation(parcial) {
+            simulationGroup.clearLayers();
+
+            const indiceParcial = parcial ? parcial.index : -1;
+            const progressoParcial = parcial ? Math.max(0, Math.min(1, parcial.progress)) : 0;
+
+            // Trechos já concluídos (durante a animação, o destaque é só do trecho atual)
+            for (let i = 0; i < currentStepIndex; i++) {
+                const atual = !parcial && (i === currentStepIndex - 1);
+                desenharTrecho(i, 1, atual);
+            }
+
+            // Trecho em andamento
+            if (parcial && indiceParcial >= 0 && indiceParcial < TOTAL_STEPS) {
+                desenharTrecho(indiceParcial, progressoParcial, true);
+            }
+
+            // Distância acumulada
+            let accDist = 0;
+            for (let i = 0; i < currentStepIndex; i++) {
+                accDist += OPTIMAL_PATH[i].weight;
+            }
+            if (parcial && indiceParcial >= 0 && indiceParcial < TOTAL_STEPS) {
+                accDist += OPTIMAL_PATH[indiceParcial].weight * progressoParcial;
+            }
+
+            // Durante a animação, o trecho em andamento conta como passo atual
+            const passoExibido = parcial
+                ? Math.min(indiceParcial + 1, TOTAL_STEPS)
+                : currentStepIndex;
+
+            document.getElementById('stepCounter').innerText =
+                `Passo ${passoExibido} / ${TOTAL_STEPS}`;
+
+            const card = document.getElementById('currentStepCard');
+            if (passoExibido === 0) {
+                card.innerHTML = `
+                    <div class="text-slate-300">Aguardando partida no <strong class="text-emerald-400">Depósito (Vértice ${DEPOT_ID})</strong></div>
+                    <div class="flex justify-between items-center mt-1.5 pt-1.5 border-t border-slate-800/80">
+                        <span class="text-slate-400">Distância acumulada:</span>
+                        <span class="font-mono font-bold text-white text-sm">0 m / ${TOTAL_WEIGHT} m</span>
+                    </div>
+                `;
+            } else {
+                const active = OPTIMAL_PATH[passoExibido - 1];
+                const badge = active.isDup
+                    ? `<span class="bg-orange-500/20 text-orange-300 text-[10px] px-1.5 py-0.5 rounded font-semibold">Trecho Repetido</span>`
+                    : `<span class="bg-sky-500/20 text-sky-300 text-[10px] px-1.5 py-0.5 rounded font-semibold">Trecho Original</span>`;
+                const percentual = parcial ? Math.round(progressoParcial * 100) : 100;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-extrabold text-white text-sm">Vértice ${active.from} ➔ Vértice ${active.to}</span>
+                        ${badge}
+                    </div>
+                    <div class="text-slate-300 truncate">${active.street} (<strong class="text-amber-400">+${active.weight} m</strong>)</div>
+                    <div class="flex justify-between items-center mt-1.5 pt-1.5 border-t border-slate-800/80">
+                        <span class="text-slate-400">Acumulado:</span>
+                        <span class="font-mono font-bold text-emerald-400 text-sm">${Math.round(accDist)} m / ${TOTAL_WEIGHT} m</span>
+                    </div>
+                    <div class="mt-1.5 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full bg-emerald-500" style="width:${percentual}%"></div>
+                    </div>
+                `;
+            }
+
+            // Destaca a linha da lista lateral; rola apenas quando o passo muda
+            OPTIMAL_PATH.forEach((_, idx) => {
+                const row = document.getElementById(`step-row-${idx + 1}`);
+                if (!row) return;
+                const ativo = (idx + 1 === passoExibido);
+                row.classList.toggle('ring-1', ativo);
+                row.classList.toggle('ring-amber-400', ativo);
+                row.classList.toggle('bg-slate-800', ativo);
+                if (ativo && passoExibido !== lastHighlightedStep) {
+                    row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+            });
+            lastHighlightedStep = passoExibido;
+
+            // Posiciona o caminhão: interpola entre as esquinas do trecho atual
+            let posicao;
+            if (parcial && indiceParcial >= 0 && indiceParcial < TOTAL_STEPS) {
+                const seg = OPTIMAL_PATH[indiceParcial];
+                const p1 = vertices[seg.from];
+                const p2 = vertices[seg.to];
+                posicao = interpolar([p1.lat, p1.lng], [p2.lat, p2.lng], progressoParcial);
+            } else {
+                const verticeAtual = currentStepIndex === 0
+                    ? DEPOT_ID
+                    : OPTIMAL_PATH[currentStepIndex - 1].to;
+                const pos = vertices[verticeAtual];
+                posicao = [pos.lat, pos.lng];
+            }
+            garantirCaminhao().setLatLng(posicao);
+        }
+
+        function updateSimulationVisuals() {
+            renderSimulation(null);
+        }
+
+        function atualizarBotaoPlay() {
+            const btn = document.getElementById('playPauseBtn');
+            if (!btn) return;
+
+            if (isPlaying) {
+                btn.innerHTML = `<i class="fa-solid fa-pause"></i><span>Pausar</span>`;
+                btn.classList.remove('bg-sky-600', 'hover:bg-sky-500');
+                btn.classList.add('bg-amber-600', 'hover:bg-amber-500');
+            } else {
+                btn.innerHTML = `<i class="fa-solid fa-play"></i><span>Animar Rota</span>`;
+                btn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
+                btn.classList.add('bg-sky-600', 'hover:bg-sky-500');
+            }
+        }
+
+        function iniciarAnimacao() {
+            if (currentStepIndex >= TOTAL_STEPS) {
+                currentStepIndex = 0;
+                animSegmentIndex = 0;
+                animElapsed = 0;
+                renderSimulation(null);
+            }
+
+            isPlaying = true;
+            animLastTime = null;
+            atualizarBotaoPlay();
+            animFrameId = requestAnimationFrame(animarFrame);
+        }
+
+        function animarFrame(timestamp) {
+            if (!isPlaying) {
+                return;
+            }
+
+            if (animLastTime === null) {
+                animLastTime = timestamp;
+            }
+
+            // Limita o delta para não "pular" trechos quando a aba volta ao foco
+            const delta = Math.min(120, timestamp - animLastTime);
+            animLastTime = timestamp;
+            animElapsed += delta;
+
+            const duracao = Math.max(1, stepSpeed);
+            const progresso = Math.min(1, animElapsed / duracao);
+
+            renderSimulation({ index: animSegmentIndex, progress: progresso });
+
+            if (progresso >= 1) {
+                currentStepIndex = animSegmentIndex + 1;
+                animSegmentIndex = currentStepIndex;
+                animElapsed = 0;
+                animLastTime = null;
+
+                if (currentStepIndex >= TOTAL_STEPS) {
+                    pararAnimacao(true);
+                    abrirModalResultados();
+                    return;
+                }
+            }
+
+            animFrameId = requestAnimationFrame(animarFrame);
+        }
+
+        function pararAnimacao(concluida) {
+            isPlaying = false;
+
+            if (animFrameId !== null) {
+                cancelAnimationFrame(animFrameId);
+                animFrameId = null;
+            }
+            animLastTime = null;
+            atualizarBotaoPlay();
+
+            if (concluida) {
+                currentStepIndex = TOTAL_STEPS;
+                animSegmentIndex = TOTAL_STEPS;
+                animElapsed = 0;
+                renderSimulation(null);
+            }
+        }
+
+        function goToStep(step) {
+            pararAnimacao(false);
+            currentStepIndex = Math.max(0, Math.min(TOTAL_STEPS, step));
+            animSegmentIndex = currentStepIndex;
+            animElapsed = 0;
+            renderSimulation(null);
+        }
+
+        function nextStep() {
+            pararAnimacao(false);
+
+            if (currentStepIndex < TOTAL_STEPS) {
+                currentStepIndex++;
+                animSegmentIndex = currentStepIndex;
+                animElapsed = 0;
+                renderSimulation(null);
+            } else {
+                showToast(`Percurso completo! Retornou ao Depósito (${DEPOT_ID}) com ${TOTAL_WEIGHT} m.`);
+            }
+        }
+
+        function prevStep() {
+            pararAnimacao(false);
+
+            if (currentStepIndex > 0) {
+                currentStepIndex--;
+                animSegmentIndex = currentStepIndex;
+                animElapsed = 0;
+                renderSimulation(null);
+            }
+        }
+
+        function resetSimulation() {
+            pararAnimacao(false);
+            currentStepIndex = 0;
+            animSegmentIndex = 0;
+            animElapsed = 0;
+            renderSimulation(null);
+        }
+
+        function togglePlay() {
+            if (isPlaying) {
+                pararAnimacao(false);
+            } else {
+                iniciarAnimacao();
+            }
+        }
+
+        function setSpeed(ms) {
+            const progressoAtual = Math.min(1, animElapsed / Math.max(1, stepSpeed));
+            stepSpeed = ms;
+            animElapsed = progressoAtual * Math.max(1, stepSpeed);
+
+            document.querySelectorAll('.speed-btn').forEach(b => {
+                if (parseInt(b.dataset.speed) === ms) {
+                    b.className = 'speed-btn px-2 py-0.5 rounded bg-sky-600 text-white font-bold';
+                } else {
+                    b.className = 'speed-btn px-2 py-0.5 rounded bg-slate-700 text-slate-300';
+                }
+            });
+        }
+
+        // =========================================================================
+        // 6. CONTROLES DE ESTILO DE MAPA, CAMADAS E EXPORTAÇÃO PNG
+        // =========================================================================
+        function setBaseMap(styleKey) {
+            currentMapTheme = styleKey;
+            renderBaseVectorMap();
+
+            ['voyager', 'clean', 'blueprint', 'dark'].forEach(k => {
+                const btn = document.getElementById(`btn-map-${k}`);
+                if (!btn) return;
+                if (k === styleKey) {
+                    btn.className = 'map-style-btn bg-sky-600 text-white text-xs font-semibold py-1.5 px-2 rounded-lg transition';
+                } else {
+                    btn.className = 'map-style-btn bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold py-1.5 px-2 rounded-lg transition';
+                }
+            });
+        }
+
+        function handleBgUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                if (customBgOverlay) {
+                    map.removeLayer(customBgOverlay);
+                }
+                const bounds = map.getBounds();
+                customBgOverlay = L.imageOverlay(e.target.result, bounds, { opacity: 0.92, interactive: false }).addTo(map);
+                document.getElementById('bgUploadControls').classList.remove('hidden');
+                showToast("Print do Google Maps carregado! Arraste as bolinhas para alinhar.");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeCustomBg() {
+            if (customBgOverlay) {
+                map.removeLayer(customBgOverlay);
+                customBgOverlay = null;
+            }
+            document.getElementById('bgImageUpload').value = '';
+            document.getElementById('bgUploadControls').classList.add('hidden');
+            showToast("Imagem de fundo removida.");
+        }
+
+        function toggleEdgeLabels() {
+            const checked = document.getElementById('toggleLabels').checked;
+            if (checked) map.addLayer(labelsGroup);
+            else map.removeLayer(labelsGroup);
+        }
+
+        function toggleDuplicateLayer() {
+            const checked = document.getElementById('toggleDuplicates').checked;
+            if (checked) map.addLayer(duplicateEdgesGroup);
+            else map.removeLayer(duplicateEdgesGroup);
+        }
+
+        function resetVerticesPositions() {
+            vertices = JSON.parse(JSON.stringify(INITIAL_VERTICES));
+            renderVertices();
+            renderGraph();
+            map.setView(MAP_CENTER, 17);
+            showToast("Posições das esquinas restauradas para o padrão.");
+        }
+
+        function exportMapPNG() {
+            showToast("Gerando imagem PNG do mapa, aguarde...");
+            const panel = document.getElementById('controlPanel');
+            const wasHidden = panel.classList.contains('hidden');
+            panel.classList.add('hidden');
+
+            setTimeout(() => {
+                html2canvas(document.body, {
+                    useCORS: true,
+                    allowTaint: true,
+                    scale: 2
+                }).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = 'carteiro-chines-nova-cruz-rn.png';
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    if (!wasHidden) panel.classList.remove('hidden');
+                    showToast("Imagem PNG baixada com sucesso!");
+                }).catch(() => {
+                    if (!wasHidden) panel.classList.remove('hidden');
+                    showToast("Não foi possível gerar o PNG neste navegador.");
+                });
+            }, 300);
+        }
+
+        // =========================================================================
+        // 7. MODAL DE RESULTADOS DA ROTA
+        // =========================================================================
+        const PARES_IMPARES = [
+            { par: '2 <-> 6',   via: 'via 1',      peso: 103 },
+            { par: '9 <-> 14',  via: 'via 8, 10',  peso: 212 },
+            { par: '11 <-> 13', via: 'direto',     peso: 55 }
+        ];
+
+        function formatarMetros(valor) {
+            return `${Math.round(valor).toLocaleString('pt-BR')} m`;
+        }
+
+        function preencherModalResultados() {
+            const originais = OPTIMAL_PATH.filter(t => !t.isDup);
+            const duplicados = OPTIMAL_PATH.filter(t => t.isDup);
+            const somaOriginal = originais.reduce((soma, t) => soma + t.weight, 0);
+            const somaDuplicada = duplicados.reduce((soma, t) => soma + t.weight, 0);
+            const impares = Object.values(vertices).filter(v => v.isOdd).length;
+
+            document.getElementById('modalTotalDist').innerText = formatarMetros(TOTAL_WEIGHT);
+            document.getElementById('modalSteps').innerText =
+                `${TOTAL_STEPS} trechos • retorno ao Depósito (${DEPOT_ID})`;
+            document.getElementById('modalOriginal').innerText =
+                `${originais.length} • ${formatarMetros(somaOriginal)}`;
+            document.getElementById('modalDuplicates').innerText =
+                `${duplicados.length} • ${formatarMetros(somaDuplicada)}`;
+            document.getElementById('modalOdd').innerText = `${impares}`;
+            document.getElementById('modalPairs').innerText = `${PARES_IMPARES.length}`;
+
+            document.getElementById('modalPairList').innerHTML = PARES_IMPARES.map(p => `
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1 rounded-lg">
+                    <span>${p.par} <span class="text-slate-500">(${p.via})</span></span>
+                    <span class="text-orange-400 font-bold">${formatarMetros(p.peso)}</span>
+                </div>
+            `).join('');
+        }
+
+        function abrirModalResultados() {
+            preencherModalResultados();
+
+            const modal = document.getElementById('resultsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            // Força o navegador a aplicar o estado inicial antes da transição
+            void modal.offsetWidth;
+            modal.classList.add('modal-open');
+        }
+
+        function fecharModalResultados() {
+            const modal = document.getElementById('resultsModal');
+            if (!modal || modal.classList.contains('hidden')) return;
+
+            modal.classList.remove('modal-open');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 220);
+        }
+
+        function replayRota() {
+            fecharModalResultados();
+            resetSimulation();
+            setTimeout(() => {
+                if (!isPlaying) togglePlay();
+            }, 260);
+        }
+
+        // Fecha o modal com a tecla ESC
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                fecharModalResultados();
+            }
+        });
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 3200);
+        }
+
+        // Inicialização
+        window.onload = function () {
+            renderVertices();
+            renderGraph();
+            buildStepsListUI();
+        };
+    </script>
+</body>
+</html>
