@@ -1,0 +1,53 @@
+# =========================================================
+# Coleta de lixo - Bairro Jardim das Flores (exemplo)
+# =========================================================
+# Formato:
+#   DEPOSITO <vertice>        -> esquina da garagem (inicio/fim)
+#   <origem> <destino> <peso> -> rua entre duas esquinas (peso em metros)
+# Linhas iniciadas por '#' sao comentarios.
+#
+# Esquinas (vertices):
+#   1 = Av. Central x Rua das Acacias   (garagem)
+#   2 = Av. Brasil  x Rua das Acacias
+#   3 = Av. Palmeiras x Rua das Acacias
+#   4 = Av. Central x Rua do Comercio
+#   5 = Av. Brasil  x Rua do Comercio
+#   6 = Av. Palmeiras x Rua do Comercio
+#   7 = Av. Central x Rua da Escola
+#   8 = Av. Brasil  x Rua da Escola
+#   9 = Av. Palmeiras x Rua da Escola
+#
+# Ruas:
+#   Rua das Acacias  : 1-2, 2-3
+#   Rua do Comercio  : 4-5, 5-6
+#   Rua da Escola    : 7-8, 8-9
+#   Av. Central      : 1-4, 4-7
+#   Av. Brasil       : 2-5, 5-8
+#   Av. Palmeiras    : 3-6, 6-9
+# =========================================================
+
+DEPOSITO 1
+
+# Rua das Acacias
+1 2 120
+2 3 90
+
+# Rua do Comercio
+4 5 100
+5 6 105
+
+# Rua da Escola
+7 8 75
+8 9 115
+
+# Av. Central
+1 4 80
+4 7 110
+
+# Av. Brasil
+2 5 70
+5 8 95
+
+# Av. Palmeiras
+3 6 85
+6 9 130
