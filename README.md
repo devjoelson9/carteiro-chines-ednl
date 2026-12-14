@@ -1,9 +1,9 @@
-# Carteiro Chinês — Centro de Nova Cruz/RN
+# Carteiro Chinês
 
 Trabalho da disciplina **Estrutura de Dados Não Lineares**.
 
 Aplicação em Java que resolve o **Problema do Carteiro Chinês** para a coleta de
-lixo no Centro de Nova Cruz/RN: encontrar o percurso de menor custo que percorre
+lixo: encontrar o percurso de menor custo que percorre
 todas as ruas pelo menos uma vez e retorna ao depósito.
 
 ## Estrutura de arquivos
