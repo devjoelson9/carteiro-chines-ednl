@@ -1,0 +1,65 @@
+# =========================================================
+# Coleta de lixo - Centro, Nova Cruz/RN
+# Recorte real em volta da Praca Barao do Rio Branco
+# Fonte dos dados: OpenStreetMap (ODbL)
+# =========================================================
+# Formato:
+#   DEPOSITO <vertice>        -> esquina da garagem (inicio/fim)
+#   <origem> <destino> <peso> -> rua entre duas esquinas (peso em metros)
+# Linhas iniciadas por '#' sao comentarios.
+#
+# Esquinas (vertices) - coordenadas aproximadas:
+#   1  (-6.478852, -35.437230)  Av. Assis Chateaubriand x R. Prof. Josepio de Almeida Duarte
+#   2  (-6.478460, -35.437650)  Av. Assis Chateaubriand x R. Antonio Viana Barbosa
+#   3  (-6.478035, -35.438178)  Av. Assis Chateaubriand x R. 7 de Setembro
+#   4  (-6.477866, -35.436238)  R. Prof. Josepio de Almeida Duarte x R. Rio Branco
+#   5  (-6.478258, -35.436635)  R. Prof. Josepio de Almeida Duarte x Praca Barao do Rio Branco
+#   6  (-6.478578, -35.436956)  R. Prof. Josepio de Almeida Duarte x R. Ana Eiliano Madruga
+#   7  (-6.477057, -35.436913)  R. 7 de Setembro x R. Rio Branco
+#   8  (-6.477308, -35.437251)  R. 7 de Setembro x Praca Barao do Rio Branco
+#   9  (-6.477694, -35.437747)  R. 7 de Setembro x R. Ana Eiliano Madruga
+#  10  (-6.476516, -35.437748)  Praca Barao do Rio Branco x R. Presidente Getulio Vargas
+#  11  (-6.477801, -35.436960)  Praca Barao do Rio Branco x R. Antonio Viana Barbosa
+#  12  (-6.478150, -35.437319)  R. Ana Eiliano Madruga x R. Antonio Viana Barbosa
+#  13  (-6.477444, -35.436586)  R. Rio Branco x R. Antonio Viana Barbosa
+#  14  (-6.476808, -35.438070)  Travessa Presidente Getulio Vargas (beco sem saida)
+#
+# Resumo: 14 vertices, 18 arestas, grafo conexo.
+# Graus impares: 2, 6, 9, 11, 13, 14  (6 vertices)
+# =========================================================
+
+DEPOSITO 1
+
+# Avenida Assis Chateaubriand
+1 2 64
+2 3 75
+
+# Rua Professor Josepio de Almeida Duarte
+4 5 59
+5 6 48
+6 1 39
+
+# Rua 7 de Setembro
+3 9 61
+7 8 34
+8 9 60
+
+# Rua Rio Branco
+7 13 56
+4 13 61
+
+# Rua Ana Eiliano Madruga
+6 12 62
+9 12 69
+
+# Rua Antonio Viana Barbosa
+2 12 50
+11 12 53
+11 13 55
+
+# Praca Barao do Rio Branco
+8 10 104
+8 11 63
+
+# Rua Presidente Getulio Vargas
+10 14 48

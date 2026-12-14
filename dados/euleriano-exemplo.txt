@@ -1,0 +1,21 @@
+# =========================================================
+# Exemplo euleriano - figura de 8 (todos os graus sao pares)
+# Serve para testar o caso em que NAO e preciso duplicar trechos.
+# =========================================================
+# Esquinas (vertices):
+#   1 = cruzamento central (grau 4)
+#   2, 3 = triangulo superior
+#   4, 5 = triangulo inferior
+# =========================================================
+
+DEPOSITO 1
+
+# Triangulo superior
+1 2 100
+2 3 100
+3 1 100
+
+# Triangulo inferior
+1 4 100
+4 5 100
+5 1 100

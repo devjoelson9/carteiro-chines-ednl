@@ -1,18 +1,71 @@
-## Getting Started
+# Carteiro Chinês
 
-Welcome to the VS Code Java world. Here is a guideline to help you get started to write Java code in Visual Studio Code.
+Trabalho da disciplina **Estrutura de Dados Não Lineares**.
 
-## Folder Structure
+Aplicação em Java que resolve o **Problema do Carteiro Chinês** para a coleta de
+lixo: encontrar o percurso de menor custo que percorre
+todas as ruas pelo menos uma vez e retorna ao depósito.
 
-The workspace contains two folders by default, where:
+## Estrutura de arquivos
 
-- `src`: the folder to maintain sources
-- `lib`: the folder to maintain dependencies
+```
+src/carteirochines/
+  App.java                     ponto de entrada
+  modelo/
+    Aresta.java                rua (origem, destino, peso, nome)
+    Grafo.java                 grafo não direcionado
+    ParEmparelhamento.java     par de vértices ímpares
+    Trecho.java                travessia da rota
+    Resultado.java             resultado da execução
+  io/
+    LeitorGrafo.java           leitura e validação do arquivo
+  algoritmo/
+    CarteiroChines.java        orquestra as etapas
+    AnalisadorGrafo.java       graus, ímpares e conectividade
+    MenoresCaminhos.java       Floyd-Warshall
+    Emparelhamento.java        emparelhamento mínimo dos ímpares
+    DuplicadorArestas.java     grafo aumentado com repetições
+    CircuitoEuler.java         Hierholzer
+  apresentacao/
+    ImpressorResultado.java    saída no console
+    ResumoRuas.java            resumo por rua
+    AnimadorRota.java          animação opcional da rota
 
-Meanwhile, the compiled output files will be generated in the `bin` folder by default.
+dados/
+  centro-nova-cruz.txt         instância real do Centro
+  bairro-exemplo.txt           instância didática 3x3
+  euleriano-exemplo.txt        instância já euleriana
+```
 
-> If you want to customize the folder structure, open `.vscode/settings.json` and update the related settings there.
+## Como rodar
 
-## Dependency Management
+Requisito: **Java 8+**.
 
-The `JAVA PROJECTS` view allows you to manage your dependencies. More details can be found [here](https://github.com/microsoft/vscode-java-dependency#manage-dependencies).
+Compilar (na raiz do projeto):
+
+```bash
+javac -encoding UTF-8 -d bin -sourcepath src src/carteirochines/App.java
+```
+
+Executar (sem argumento usa `dados/centro-nova-cruz.txt`):
+
+```bash
+java -cp bin carteirochines.App
+```
+
+Com animação da rota (o terminal pergunta se deseja assistir; `--animado` força):
+
+```bash
+java -cp bin carteirochines.App --animado
+java -cp bin carteirochines.App --animado --velocidade=150
+```
+
+`--velocidade` é a duração de cada trecho em milissegundos (`0` = instantâneo).
+Use `--sem-animacao` para ir direto aos resultados e `--ajuda` para ver as opções.
+
+Outras instâncias:
+
+```bash
+java -cp bin carteirochines.App dados/bairro-exemplo.txt
+java -cp bin carteirochines.App dados/euleriano-exemplo.txt
+```
