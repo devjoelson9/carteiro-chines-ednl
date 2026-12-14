@@ -1,0 +1,7 @@
+# Artefatos de compilacao Java
+bin/
+*.class
+
+# Materiais locais do autor (nao versionados)
+instrucoes.md
+carteiro_chin_s_centro_de_nova_cruz_rn.html
