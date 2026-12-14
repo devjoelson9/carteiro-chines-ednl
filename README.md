@@ -29,6 +29,7 @@ src/carteirochines/
   apresentacao/
     ImpressorResultado.java    saída no console
     ResumoRuas.java            resumo por rua
+    AnimadorRota.java          animação opcional da rota
 
 dados/
   centro-nova-cruz.txt         instância real do Centro
@@ -51,6 +52,16 @@ Executar (sem argumento usa `dados/centro-nova-cruz.txt`):
 ```bash
 java -cp bin carteirochines.App
 ```
+
+Com animação da rota (o terminal pergunta se deseja assistir; `--animado` força):
+
+```bash
+java -cp bin carteirochines.App --animado
+java -cp bin carteirochines.App --animado --velocidade=150
+```
+
+`--velocidade` é a duração de cada trecho em milissegundos (`0` = instantâneo).
+Use `--sem-animacao` para ir direto aos resultados e `--ajuda` para ver as opções.
 
 Outras instâncias:
 
